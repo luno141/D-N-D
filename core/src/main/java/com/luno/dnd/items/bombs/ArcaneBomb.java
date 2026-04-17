@@ -1,0 +1,148 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Luno Dungeon
+ * Copyright (C) 2014-2026 Luno
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+
+package com.luno.dnd.items.bombs;
+
+import com.luno.dnd.Badges;
+import com.luno.dnd.Dungeon;
+import com.luno.dnd.LunoDungeon;
+import com.luno.dnd.actors.Actor;
+import com.luno.dnd.actors.Char;
+import com.luno.dnd.actors.blobs.Blob;
+import com.luno.dnd.actors.blobs.GooWarn;
+import com.luno.dnd.effects.CellEmitter;
+import com.luno.dnd.effects.particles.ElmoParticle;
+import com.luno.dnd.items.Heap;
+import com.luno.dnd.scenes.GameScene;
+import com.luno.dnd.sprites.GooSprite;
+import com.luno.dnd.sprites.ItemSpriteSheet;
+import com.luno.watabou.noosa.Game;
+import com.luno.watabou.noosa.particles.Emitter;
+import com.luno.watabou.utils.BArray;
+import com.luno.watabou.utils.Callback;
+import com.luno.watabou.utils.PathFinder;
+import com.luno.watabou.utils.Random;
+
+import java.util.ArrayList;
+
+public class ArcaneBomb extends Bomb {
+	
+	{
+		image = ItemSpriteSheet.ARCANE_BOMB;
+	}
+
+	@Override
+	public boolean explodesDestructively() {
+		return false;
+	}
+
+	@Override
+	protected int explosionRange() {
+		return 2;
+	}
+
+	@Override
+	protected Fuse createFuse() {
+		return new ArcaneBombFuse();
+	}
+
+	@Override
+	public void explode(int cell) {
+		super.explode(cell);
+		
+		ArrayList<Char> affected = new ArrayList<>();
+		
+		PathFinder.buildDistanceMap( cell, BArray.not( Dungeon.level.solid, null ), explosionRange() );
+		for (int i = 0; i < PathFinder.distance.length; i++) {
+			if (PathFinder.distance[i] < Integer.MAX_VALUE) {
+				CellEmitter.get(i).burst(ElmoParticle.FACTORY, 10);
+				Char ch = Actor.findChar(i);
+				if (ch != null){
+					affected.add(ch);
+				}
+			}
+		}
+		
+		for (Char ch : affected){
+			//pierces armor, and damage in 5x5 instead of 3x3
+			int damage = Math.round(Random.NormalIntRange( 4 + Dungeon.scalingDepth(), 12 + 3*Dungeon.scalingDepth() ));
+			ch.damage(damage, this);
+			if (ch == Dungeon.hero && !ch.isAlive()){
+				Badges.validateDeathFromFriendlyMagic();
+				Dungeon.fail(this);
+			}
+		}
+	}
+	
+	@Override
+	public int value() {
+		//prices of ingredients
+		return quantity * (20 + 30);
+	}
+
+	//normal fuse logic, but with particle effects
+	public static class ArcaneBombFuse extends Fuse {
+
+		private ArrayList<Emitter> gooWarnEmitters = new ArrayList<>();
+
+		//particle effect addition is delayed using an actor to ensure things like gamescene is set up when loading
+		@Override
+		public Fuse ignite(Bomb bomb) {
+			super.ignite(bomb);
+			Actor.add(new Actor() {
+				{ actPriority = VFX_PRIO; }
+				@Override
+				protected boolean act() {
+					int bombPos = -1;
+					for (Heap heap : Dungeon.level.heaps.valueList()) {
+						if (heap.items.contains(bomb)) {
+							bombPos = heap.pos;
+						}
+					}
+					if (bombPos != -1) {
+						PathFinder.buildDistanceMap(bombPos, BArray.not(Dungeon.level.solid, null), bomb.explosionRange());
+						for (int i = 0; i < PathFinder.distance.length; i++) {
+							if (PathFinder.distance[i] < Integer.MAX_VALUE) {
+								Emitter e = CellEmitter.get(i);
+								if (e != null) {
+									e.pour(GooSprite.GooParticle.FACTORY, 0.03f);
+									gooWarnEmitters.add(e);
+								}
+							}
+						}
+					}
+					Actor.remove(this);
+					return true;
+				}
+			});
+			return this;
+		}
+
+		@Override
+		public void snuff() {
+			super.snuff();
+			for (Emitter e : gooWarnEmitters) {
+				e.on = false;
+			}
+			gooWarnEmitters.clear();
+		}
+	}
+}

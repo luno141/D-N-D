@@ -1,0 +1,80 @@
+/*
+ * Pixel Dungeon
+ * Copyright (C) 2012-2015 Oleg Dolya
+ *
+ * Luno Dungeon
+ * Copyright (C) 2014-2026 Luno
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>
+ */
+
+package com.luno.dnd.levels.rooms.quest.vault;
+
+import com.luno.dnd.actors.mobs.VaultRat;
+import com.luno.dnd.levels.Level;
+import com.luno.dnd.levels.Terrain;
+import com.luno.dnd.levels.painters.Painter;
+import com.luno.dnd.levels.rooms.Room;
+import com.luno.dnd.levels.rooms.standard.StandardRoom;
+import com.luno.watabou.utils.Point;
+import com.luno.watabou.utils.Random;
+
+public class VaultRingRoom extends StandardRoom {
+
+	@Override
+	public float[] sizeCatProbs() {
+		return new float[]{0, 1, 0};
+	}
+
+	@Override
+	public void paint(Level level) {
+		Painter.fill( level, this, Terrain.WALL );
+		Painter.fill( level, this, 1 , Terrain.EMPTY );
+
+		Painter.fill(level, this, 4, Terrain.WALL);
+
+		for (Door door : connected.values()) {
+			door.set( Door.Type.REGULAR );
+		}
+
+		VaultRat rat = new VaultRat();
+		do {
+			rat.pos = level.pointToCell(random(1));
+		} while (level.solid[rat.pos]);
+
+		if (Random.Int(2) == 0) {
+			rat.wanderPositions = new int[]{
+					level.pointToCell(new Point(left+2, top+2)),
+					level.pointToCell(new Point(right-2, top+2)),
+					level.pointToCell(new Point(right-2, bottom-2)),
+					level.pointToCell(new Point(left+2, bottom-2))
+			};
+		} else {
+			rat.wanderPositions = new int[]{
+					level.pointToCell(new Point(left+2, bottom-2)),
+					level.pointToCell(new Point(right-2, bottom-2)),
+					level.pointToCell(new Point(right-2, top+2)),
+					level.pointToCell(new Point(left+2, top+2))
+			};
+		}
+		rat.wanderPosIdx = Random.Int(4);
+		rat.state = rat.WANDERING;
+		level.mobs.add(rat);
+	}
+
+	@Override
+	public boolean canMerge(Level l, Room other, Point p, int mergeTerrain) {
+		return false;
+	}
+}

@@ -1,0 +1,17 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
+.idea/
+
+# Gradle and build output
+.gradle/
+build/
+**/build/
+**/bin/
+
+# Logs
+*.log
+crash_log.txt
